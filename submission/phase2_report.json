@@ -1,0 +1,30 @@
+{
+  "phase": "2",
+  "environment": {
+    "colab": true
+  },
+  "attention": {
+    "naive_ms": 257.348,
+    "vectorized_ms": 1.083,
+    "speedup": 237.63
+  },
+  "threads": {
+    "1": 2200.919,
+    "2": 2683.816,
+    "4": 2169.866,
+    "8": 2402.288
+  },
+  "devices": {
+    "cpu_ms": 449088.4,
+    "gpu_ms": 13640.8
+  },
+  "training": {
+    "steps": 2000,
+    "final_loss": 1.4725,
+    "param_count": 4935680
+  },
+  "sample": "\nThing Ruchard.\n\nTYBALT:\nThe blood ons do Princey:\nBut unstitance mart to Clarence?\n\nKING LARD IV:\nI, that I was believed tears to splees these.\n\nGREMIO:\nSo tout perpuedot!\n\nWARWICK:\nNo, give him cains",
+  "model": {
+    "gcs_url": "https://storage.googleapis.com/project-73685ee0-a9ac-44be-988-eurecomgpt/model.safetensors"
+  }
+}
