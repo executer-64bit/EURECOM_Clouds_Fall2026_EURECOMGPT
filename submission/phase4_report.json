@@ -1,0 +1,27 @@
+{
+  "phase": "4",
+  "chat_url": "https://chat-7efb2ntpiq-uc.a.run.app",
+  "ui_url": "https://storage.googleapis.com/project-73685ee0-a9ac-44be-988-eurecomgpt/index.html",
+  "before": {
+    "session_id": "grade-a8db41",
+    "chat_replies": 3,
+    "instance": "0f3b7a29",
+    "store": "memory",
+    "history_status": 200,
+    "message_count": 6
+  },
+  "sample": {
+    "question": "love and death",
+    "reply": " calls, now tell the contesut.\n\nBUCKINGHAM:\nIt say, the know have friendes mows ",
+    "retrieved": [
+      45,
+      26,
+      33
+    ]
+  },
+  "after": {
+    "instance": "2a251d7d",
+    "history_status": 404,
+    "message_count": 0
+  }
+}
