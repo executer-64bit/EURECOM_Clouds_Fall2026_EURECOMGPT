@@ -1,111 +1,79 @@
+
 # Phase 3 — Comparison Writeup
-
-Copy this file to `submission/phase3_comparison.md`, fill in every answer slot, and commit it:
-
-```bash
-cp phase-3-mapreduce-spark/comparison_template.md submission/phase3_comparison.md
-```
-
-**How to fill it in.** Each answer sits between a pair of `<!--answer:...-->` markers. Replace
-the `TODO` line with your answer — **leave the markers themselves untouched**, they are how the
-grader finds your answers. Anything you write outside the markers is ignored, so add extra
-prose, tables or images freely.
-
-Numbers in section 1 must **match `submission/phase3_report.json`** — copy them across, do not
-retype from memory; they are checked against it.
-
----
 
 ## 1. Facts from your runs
 
-Numbers only (e.g. `12`, `20.3`, `0.041`).
-
 | | Value |
 |---|---|
-| Map tasks in the cloud job (`mapreduce.num_splits`) | <!--answer:num_map_tasks-->TODO<!--/answer--> |
-| Reduce tasks in the cloud job (`mapreduce.num_reducers`) | <!--answer:num_reduce_tasks-->TODO<!--/answer--> |
-| Cloud MapReduce wall time, seconds (`mapreduce.cloud_elapsed_s`) | <!--answer:cloud_elapsed_s-->TODO<!--/answer--> |
-| Local single-process wall time, seconds (`mapreduce.local_elapsed_s`) | <!--answer:local_elapsed_s-->TODO<!--/answer--> |
-| Spark wall time for the `collect`, seconds (`tfidf.spark_elapsed_s`) | <!--answer:spark_elapsed_s-->TODO<!--/answer--> |
-| Number of **stages** in the Spark job (read off notebook 2b / 3a) | <!--answer:num_stages-->TODO<!--/answer--> |
-| Task **retries** you counted in your `--chaos` run (0 if none happened) | <!--answer:chaos_retries-->TODO<!--/answer--> |
+| Map tasks in the cloud job (`mapreduce.num_splits`) | <!--answer:num_map_tasks-->12<!--/answer--> |
+| Reduce tasks in the cloud job (`mapreduce.num_reducers`) | <!--answer:num_reduce_tasks-->4<!--/answer--> |
+| Cloud MapReduce wall time, seconds (`mapreduce.cloud_elapsed_s`) | <!--answer:cloud_elapsed_s-->29.8<!--/answer--> |
+| Local single-process wall time, seconds (`mapreduce.local_elapsed_s`) | <!--answer:local_elapsed_s-->0.015<!--/answer--> |
+| Spark wall time for the `collect`, seconds (`tfidf.spark_elapsed_s`) | <!--answer:spark_elapsed_s-->4.9<!--/answer--> |
+| Number of **stages** in the Spark job (read off notebook 2b / 3a) | <!--answer:num_stages-->4<!--/answer--> |
+| Task **retries** you counted in your `--chaos` run (0 if none happened) | <!--answer:chaos_retries-->7<!--/answer--> |
 
-**Explain the timings.** The three wall times above cover the same 60 documents, but not the
-same job: the single-process run and the cloud MapReduce are *the same word count*; Spark's
-time is for *TF-IDF*, which is more work (two `reduceByKey`s and a `join`). Rank the three and
-explain what each is spending its time on. Say which comparison is like-for-like, and what the
-Spark number — a heavier job, on one machine — tells you about where the cloud job's time goes.
-(~80 words)
+**Explain the timings.**
 
 <!--answer:timing_explanation-->
-TODO
+The local single-process word count was fastest at 0.015 seconds because it ran in one process without network or cloud orchestration overhead. Cloud MapReduce took 29.8 seconds for the same word-count operation, including task scheduling, Cloud Run calls, storage operations and workflow coordination. Spark took 4.9 seconds for the heavier TF-IDF computation, which includes two reduceByKey operations and a join. The local and cloud word-count timings are the like-for-like comparison. Spark's lower time suggests that cloud orchestration and communication account for a substantial part of the MapReduce time.
 <!--/answer-->
 
-**What the counts tell you.** From your stage count: how many shuffles did the Spark job have,
-and which operations in `spark_tfidf.py` caused them? From your retry count: roughly what
-fraction of the 16 task attempts was retried, and is that what `--chaos 0.3` should produce?
-(~50 words)
+**What the counts tell you.**
 
 <!--answer:counts_interpretation-->
-TODO
+The Spark job had 4 stages and 3 shuffle boundaries. The shuffles were caused by the two reduceByKey operations in term_freq and doc_freq, and by join. In the chaos run, 7 of the 16 logical map and reduce tasks were retried (43.75%). This is plausible with --chaos 0.3 because random failures do not guarantee exactly 30% retries.
 <!--/answer-->
 
 ---
 
 ## 2. Spark: transformations, actions, lineage
 
-**Transformations vs actions.** Go through `spark_tfidf.py` and the notebook's Spark cells.
-Name each RDD operation and say whether it is a transformation or an action. What happened
-when you ran `build_tfidf_rdd` — and what happened when you ran `collect`? (~60 words)
+**Transformations vs actions.**
 
 <!--answer:transformations_vs_actions-->
-TODO
+The pipeline uses flatMap, map, reduceByKey and join as transformations. They create new RDDs lazily without immediately executing the computation. build_tfidf_rdd constructs the RDD lineage but does not execute the full job. collect is an action: it triggers execution of the required stages and returns the resulting TF-IDF records to the driver. The Spark timeline recorded 4 stages and 12 tasks.
 <!--/answer-->
 
-**Lineage and recovery.** Using the lineage you printed in 2b and the timeline in 3a: if the
-worker holding one output partition of the *first* `reduceByKey` died, what would Spark have
-to recompute, and what could it reuse? Name the stage or shuffle boundary where the recovery
-starts. (~50 words)
+**Lineage and recovery.**
 
 <!--answer:lineage_recovery-->
-TODO
+If a worker holding an output partition of the first reduceByKey died, Spark would use the RDD lineage to recompute the lost partition. It could reuse completed shuffle outputs from other partitions if they were still available. Recovery would start from the first reduceByKey shuffle boundary, recomputing the necessary upstream map and shuffle work for the lost partition instead of restarting the whole application.
 <!--/answer-->
 
 ---
 
 ## 3. Your cloud MapReduce, mapped onto Hadoop
 
-Name the GCP service or file that played each role (one line each):
+Name the GCP service or file that played each role:
 
 - **JobTracker** (schedules tasks, waits for the map phase, retries failures):
-  <!--answer:role_jobtracker-->TODO<!--/answer-->
-- **Workers** (run your map and reduce code):
-  <!--answer:role_workers-->TODO<!--/answer-->
-- **HDFS** (holds inputs, shuffle files, outputs):
-  <!--answer:role_hdfs-->TODO<!--/answer-->
-- **Partitioner** (decides which reducer owns a key):
-  <!--answer:role_partitioner-->TODO<!--/answer-->
+  <!--answer:role_jobtracker-->Google Cloud Workflows, using workflow.yaml to coordinate map and reduce tasks, wait for parallel tasks and retry failed calls.<!--/answer-->
 
-**The barrier.** There is no explicit "wait for all mappers" step in `workflow.yaml`. Where,
-exactly, is the barrier between the map and reduce phases — which construct provides it?
-(~30 words)
+- **Workers** (run your map and reduce code):
+  <!--answer:role_workers-->The second-generation Cloud Run function named mr-worker, which executes the map and reduce worker code.<!--/answer-->
+
+- **HDFS** (holds inputs, shuffle files, outputs):
+  <!--answer:role_hdfs-->Google Cloud Storage, which stores input splits, intermediate shuffle files and final output files.<!--/answer-->
+
+- **Partitioner** (decides which reducer owns a key):
+  <!--answer:role_partitioner-->The partitioning logic in mapreduce.py, which assigns each key to a reducer partition.<!--/answer-->
+
+**The barrier.**
 
 <!--answer:barrier_location-->
-TODO
+The barrier is provided by the Workflows parallel for construct: the workflow waits for all parallel map iterations to finish before proceeding to the reduce phase.
 <!--/answer-->
 
-**Idempotence.** The workflow retries a task that failed. Why is that safe with the worker as
-written, and what would go wrong if `run_map` *appended* its pairs to the shuffle file instead
-of overwriting it? (~60 words)
+**Idempotence.**
 
 <!--answer:idempotence-->
-TODO
+The worker is safe to retry because it overwrites the shuffle output for a given map task instead of appending to it. Running the same task again therefore produces the same file contents without duplicating records. If run_map appended its pairs, a retry could write the same pairs twice, causing duplicate counts and an incorrect final word count.
 <!--/answer-->
 
-**The chaos run.** What did you see in the execution log and in Logs Explorer when you ran
-with `--chaos 0.3`? Did the job still succeed, and was the final answer still identical to the
-local reference? (~50 words)
+**The chaos run.**
 
 <!--answer:chaos_observations-->
-TODO
+With --chaos 0.3, the execution log showed 4 map retries and 3 reduce retries, for 7 retries in total. The workflow recovered from the failed attempts and finished successfully. The final cloud result contained 2,221 distinct words and matched the local reference. This demonstrates that the retry mechanism and idempotent worker outputs allowed the job to recover from simulated failures.
 <!--/answer-->
+
