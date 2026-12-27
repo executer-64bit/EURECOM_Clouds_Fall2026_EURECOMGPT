@@ -46,7 +46,9 @@ def doc_freq(tf_rdd):
     """
     # TODO: map each ((term, doc_id), tf) to (term, 1), then reduceByKey to get (term, df).
     return (
-            tf_rdd.map(lambda kv: (kv[0][0],1)).reducedByKey(lambda a, b: a + b)
+            tf_rdd
+            .map(lambda kv: (kv[0][0],1))
+            .reduceByKey(lambda a, b: a + b)
         )
 
 
